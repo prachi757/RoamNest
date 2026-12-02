@@ -34,11 +34,22 @@ module.exports.showListing=async(req,res,next)=>{
     res.render("listings/show.ejs",{listing});
 }
 
-module.exports.createListing=async(req,res,next)=>{
-   let url = req.file.path;
+module.exports.createListing = async (req, res, next) => {
+  try {
+    console.log("CREATE LISTING STARTED");
+    console.log("Uploaded file:", req.file);
+    console.log("Form data:", req.body);
+
+    if (!req.file) {
+      throw new Error("Image file is missing. Please select an image.");
+    }
+
+    let url = req.file.path;
     let filename = req.file.filename;
 
     let location = req.body.listing.location;
+
+    console.log("Location:", location);
 
     const geoResponse = await axios.get(
       "https://nominatim.openstreetmap.org/search",
@@ -49,10 +60,13 @@ module.exports.createListing=async(req,res,next)=>{
           limit: 1
         },
         headers: {
-          "User-Agent": "WanderLust-App" 
-        }
+          "User-Agent": "WanderLust-App"
+        },
+        timeout: 10000
       }
     );
+
+    console.log("Geocoding response:", geoResponse.data);
 
     if (!geoResponse.data.length) {
       req.flash("error", "Location not found");
@@ -68,15 +82,22 @@ module.exports.createListing=async(req,res,next)=>{
 
     newListing.geometry = {
       type: "Point",
-      coordinates: [lon, lat] 
+      coordinates: [lon, lat]
     };
 
     await newListing.save();
 
+    console.log("LISTING SAVED SUCCESSFULLY");
+
     req.flash("success", "New Listing Created!");
     res.redirect("/listings");
 
-}
+  } catch (err) {
+    console.error("CREATE LISTING ERROR:", err.message);
+    next(err);
+  }
+};
+
 
 module.exports.renderEditForm=async(req,res,next)=>{
   const categories = ["Trending","Iconic Cities","Rooms","Mountains","Castles","Amazing Pools","Camping","Farms","Arctic","Boats","Domes"];
